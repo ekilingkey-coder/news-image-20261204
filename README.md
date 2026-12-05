@@ -10,7 +10,7 @@ flown out by a drone boat.
 
 ## The plate
 
-`entry.png` — 1024×1024, 298,838 bytes. A masthead carrying the date and the counts, a lead panel
+`entry.png` — 1024×1024, 298,923 bytes. A masthead carrying the date and the counts, a lead panel
 on the day's largest story, a six-number summary of the day, and nine regional bands holding all
 42 stories. Every claim is drawn from the source notes in [`research.md`](research.md), which lists
 each story, the outlet that reported it on 4 December, and why it mattered.
@@ -33,8 +33,8 @@ clock or randomness, so two runs write identical bytes.
 
 ## Verification
 
-- 1024×1024 PNG, 298,838 bytes (limit 1,048,576)
-- Two runs: identical SHA-256 `a2c9194e6e56d7316432184ab287acd7de8a4b3f10dd4dc4aa33d7e9fdb28201`
+- 1024×1024 PNG, 298,923 bytes (limit 1,048,576)
+- Two runs: identical SHA-256 `f0f661b65e011d3e709735ee15692945332dcac52047b2628eb1163cc9ae9c99`
 - Thumbnail check at 256 px: masthead, date, story/region count and lead remain legible
 
 ## License
