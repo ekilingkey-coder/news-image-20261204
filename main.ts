@@ -11,11 +11,13 @@
 
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const LIMIT_BYTES = 1024 * 1024;
 const LIMIT_SIDE = 1024;
 const SOURCE = new URL('./entry.png', import.meta.url);
+const SOURCE_PATH = fileURLToPath(SOURCE);
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const TARGET = join(OUTPUT_DIR, 'entry.png');
 
@@ -29,16 +31,28 @@ function pngDimensions(bytes: Buffer): { width: number; height: number } | null 
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
+/** The errno code a filesystem error carries, without pulling in Node's type declarations. */
+function codeOf(error: unknown): string {
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' ? code : error instanceof Error ? error.message : String(error);
+}
+
 function digest(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
 async function main(): Promise<void> {
+  // Refuse to copy a file onto itself: that would truncate the plate before it was read.
+  if (resolve(SOURCE_PATH) === resolve(TARGET)) {
+    throw new Error('output path is the source path; refusing to overwrite the plate');
+  }
+
   let bytes: Buffer;
   try {
     bytes = await readFile(SOURCE);
-  } catch {
-    throw new Error(`cannot read the plate at ${SOURCE.pathname}`);
+  } catch (error) {
+    const reason = codeOf(error);
+    throw new Error(`cannot read the plate at ${SOURCE_PATH} (${reason})`);
   }
 
   if (bytes.length > LIMIT_BYTES) {
@@ -54,18 +68,28 @@ async function main(): Promise<void> {
 
   await mkdir(OUTPUT_DIR, { recursive: true });
   const temp = join(OUTPUT_DIR, `.entry-${process.pid}.png`);
-  await writeFile(temp, bytes);
-  await rename(temp, TARGET);
+  try {
+    await writeFile(temp, bytes);
+    await rename(temp, TARGET);
+  } catch (error) {
+    const reason = codeOf(error);
+    throw new Error(`cannot write ${TARGET} (${reason}); is ${OUTPUT_DIR} writable?`);
+  }
 
-  // Re-read what landed: the entry is only valid if the bytes on disk are the bytes reviewed.
+  // Re-read what landed: the entry is only valid if the bytes on disk are the bytes reviewed,
+  // and the file the gate will see still parses as a PNG inside the limits.
   const onDisk = await readFile(TARGET);
   if (!onDisk.equals(bytes)) {
     throw new Error('copy verification failed: output bytes differ from the plate');
   }
+  const writtenDims = pngDimensions(onDisk);
+  if (writtenDims === null || writtenDims.width !== dims.width || writtenDims.height !== dims.height) {
+    throw new Error('copy verification failed: the output is not the same PNG');
+  }
 
   const written = await stat(TARGET);
   console.log(
-    `entry.png: ${dims.width}x${dims.height}, ${written.size} bytes -> ${TARGET}`,
+    `entry.png: ${writtenDims.width}x${writtenDims.height}, ${written.size} bytes -> ${TARGET}`,
   );
   console.log(`sha256 ${digest(bytes)}`);
 }
